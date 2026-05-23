@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aya VS Demons Mobile</title>
+
+<style>
+
+body{
+    margin:0;
+    overflow:hidden;
+    background:black;
+    font-family:Arial;
+}
+
+canvas{
+    background:#111;
+    display:block;
+    margin:auto;
+    border:3px solid #00ffee;
+    touch-action:none;
+}
+
+#info{
+    position:absolute;
+    top:10px;
+    left:10px;
+    color:white;
+    z-index:10;
+    font-size:20px;
+}
+
+#mobileControls{
+    position:fixed;
+    bottom:20px;
+    width:100%;
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    z-index:999;
+}
+
+#mobileControls button{
+    width:70px;
+    height:70px;
+    font-size:30px;
+    border:none;
+    border-radius:20px;
+    background:#00ffee;
+    color:black;
+    font-weight:bold;
+}
+
+</style>
+</head>
+<body>
+
+<div id="info">
+    Level: <span id="level">1</span>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="mobileControls">
+
+    <button ontouchstart="left=true" ontouchend="left=false">⬅</button>
+
+    <button ontouchstart="right=true" ontouchend="right=false">➡</button>
+
+    <button ontouchstart="jump=true" ontouchend="jump=false">⬆</button>
+
+    <button ontouchstart="shoot=true">🔥</button>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let gravity = 0.7;
+let keys = {};
+
+let left = false;
+let right = false;
+let jump = false;
+let shoot = false;
+
+document.addEventListener("keydown",(e)=>{
+    keys[e.key] = true;
+});
+
+document.addEventListener("keyup",(e)=>{
+    keys[e.key] = false;
+});
+
+class Player{
+
+    constructor(){
+
+        this.x = 100;
+        this.y = 500;
+
+        this.w = 70;
+        this.h = 70;
+
+        this.velY = 0;
+
+        this.speed = 6;
+
+        this.jumpPower = -15;
+
+        this.onGround = false;
+
+        this.color = "#00ffee";
+
+        this.mode = "aya";
+
+        this.hp = 100;
+    }
+
+    draw(){
+
+        // الجسم
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x,this.y,this.w,this.h);
+
+        // الرأس
+        ctx.fillStyle = "white";
+
+        ctx.beginPath();
+        ctx.arc(this.x+35,this.y-15,20,0,Math.PI*2);
+        ctx.fill();
+
+        // سكيت بورد
+        if(this.mode === "aya"){
+
+            ctx.fillStyle = "red";
+            ctx.fillRect(this.x-10,this.y+65,90,10);
+        }
+
+        // موتسيكل
+        if(this.mode === "amr"){
+
+            ctx.fillStyle = "orange";
+            ctx.fillRect(this.x-20,this.y+30,120,30);
+
+            ctx.fillStyle = "gray";
+
+            ctx.beginPath();
+            ctx.arc(this.x,this.y+65,20,0,Math.PI*2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(this.x+80,this.y+65,20,0,Math.PI*2);
+            ctx.fill();
+        }
+
+    }
+
+    update(){
+
+        // يمين
+        if(keys["ArrowRight"] || right){
+
+            this.x += this.speed;
+        }
+
+        // شمال
+        if(keys["ArrowLeft"] || left){
+
+            this.x -= this.speed;
+        }
+
+        // قفز
+        if((keys[" "] || jump) && this.onGround){
+
+            this.velY = this.jumpPower;
+
+            this.onGround = false;
+        }
+
+        this.velY += gravity;
+
+        this.y += this.velY;
+
+        // الأرض
+        if(this.y + this.h >= canvas.height - 50){
+
+            this.y = canvas.height - 50 - this.h;
+
+            this.velY = 0;
+
+            this.onGround = true;
+        }
+
+        // حدود الشاشة
+        if(this.x < 0){
+            this.x = 0;
+        }
+
+        if(this.x > canvas.width - this.w){
+            this.x = canvas.width - this.w;
+        }
+
+        // التحول
+        if(level >= 2){
+
+            this.mode = "amr";
+
+            this.color = "yellow";
+
+            this.speed = 8;
+        }
+
+    }
+
+}
+
+class Bullet{
+
+    constructor(x,y,type){
+
+        this.x = x;
+        this.y = y;
+
+        this.w = 25;
+        this.h = 10;
+
+        this.speed = 12;
+
+        this.type = type;
+    }
+
+    draw(){
+
+        if(this.type === "cat"){
+
+            ctx.fillStyle = "pink";
+
+        }else{
+
+            ctx.fillStyle = "#00ff00";
+        }
+
+        ctx.fillRect(this.x,this.y,this.w,this.h);
+    }
+
+    update(){
+
+        this.x += this.speed;
+    }
+
+}
+
+class Enemy{
+
+    constructor(x,y){
+
+        this.x = x;
+        this.y = y;
+
+        this.w = 60;
+        this.h = 60;
+
+        this.hp = 3;
+    }
+
+    draw(){
+
+        ctx.fillStyle = "purple";
+
+        ctx.fillRect(this.x,this.y,this.w,this.h);
+
+        // عيون
+        ctx.fillStyle = "red";
+
+        ctx.fillRect(this.x+10,this.y+10,10,10);
+
+        ctx.fillRect(this.x+40,this.y+10,10,10);
+    }
+
+    update(){
+
+        this.x -= 2;
+    }
+
+}
+
+class Boss{
+
+    constructor(){
+
+        this.x = canvas.width - 350;
+
+        this.y = 120;
+
+        this.w = 250;
+
+        this.h = 400;
+
+        this.hp = 50;
+    }
+
+    draw(){
+
+        ctx.fillStyle = "darkred";
+
+        ctx.fillRect(this.x,this.y,this.w,this.h);
+
+        // عيون
+        ctx.fillStyle = "red";
+
+        ctx.beginPath();
+        ctx.arc(this.x+70,this.y+80,25,0,Math.PI*2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(this.x+180,this.y+80,25,0,Math.PI*2);
+        ctx.fill();
+    }
+
+}
+
+let player = new Player();
+
+let bullets = [];
+
+let enemies = [];
+
+let level = 1;
+
+let boss = new Boss();
+
+function spawnEnemy(){
+
+    enemies.push(
+
+        new Enemy(
+            canvas.width + Math.random()*300,
+            canvas.height - 130
+        )
+    );
+
+}
+
+setInterval(spawnEnemy,2000);
+
+// إطلاق كيبورد
+document.addEventListener("keydown",(e)=>{
+
+    if(e.key === "f"){
+
+        let type = "syringe";
+
+        if(Math.random() > 0.5){
+
+            type = "cat";
+        }
+
+        bullets.push(
+
+            new Bullet(
+                player.x + player.w,
+                player.y + 30,
+                type
+            )
+        );
+    }
+
+});
+
+function drawBackground(){
+
+    ctx.fillStyle = "#111";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // الأرض
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0,canvas.height-50,canvas.width,50);
+
+    // المتاهة
+    ctx.fillStyle = "#00ffee";
+
+    for(let i=0;i<20;i++){
+
+        ctx.fillRect(
+            i*200,
+            Math.sin(i)*100 + 150,
+            40,
+            300
+        );
+    }
+
+}
+
+function gameLoop(){
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    drawBackground();
+
+    // إطلاق موبايل
+    if(shoot){
+
+        let type = "syringe";
+
+        if(Math.random() > 0.5){
+
+            type = "cat";
+        }
+
+        bullets.push(
+
+            new Bullet(
+                player.x + player.w,
+                player.y + 30,
+                type
+            )
+        );
+
+        shoot = false;
+    }
+
+    player.update();
+
+    player.draw();
+
+    // الرصاص
+    bullets.forEach((bullet,bi)=>{
+
+        bullet.update();
+
+        bullet.draw();
+
+        enemies.forEach((enemy,ei)=>{
+
+            if(
+
+                bullet.x < enemy.x + enemy.w &&
+                bullet.x + bullet.w > enemy.x &&
+                bullet.y < enemy.y + enemy.h &&
+                bullet.y + bullet.h > enemy.y
+
+            ){
+
+                enemy.hp--;
+
+                bullets.splice(bi,1);
+
+                if(enemy.hp <= 0){
+
+                    enemies.splice(ei,1);
+                }
+
+            }
+
+        });
+
+    });
+
+    // الأعداء
+    enemies.forEach((enemy,ei)=>{
+
+        enemy.update();
+
+        enemy.draw();
+
+        if(enemy.x < -100){
+
+            enemies.splice(ei,1);
+        }
+
+    });
+
+    // المرحلة الثانية
+    if(level === 1 && enemies.length > 8){
+
+        level = 2;
+
+        document.getElementById("level").innerText = level;
+    }
+
+    // البوس
+    if(level >= 2){
+
+        boss.draw();
+
+        bullets.forEach((bullet)=>{
+
+            if(
+
+                bullet.x < boss.x + boss.w &&
+                bullet.x + bullet.w > boss.x &&
+                bullet.y < boss.y + boss.h &&
+                bullet.y + bullet.h > boss.y
+
+            ){
+
+                boss.hp--;
+            }
+
+        });
+
+        // التحول العملاق
+        if(boss.hp < 20){
+
+            ctx.fillStyle = "cyan";
+
+            ctx.fillRect(
+                player.x - 50,
+                player.y - 120,
+                180,
+                220
+            );
+
+            // سيف الليزر
+            ctx.fillStyle = "#00ffee";
+
+            ctx.fillRect(
+                player.x + 120,
+                player.y - 50,
+                180,
+                20
+            );
+        }
+
+        // الفوز
+        if(boss.hp <= 0){
+
+            ctx.fillStyle = "white";
+
+            ctx.font = "50px Arial";
+
+            ctx.fillText(
+                "YOU DEFEATED THE DEVIL!",
+                canvas.width/2 - 300,
+                canvas.height/2
+            );
+        }
+
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+
+</script>
+
+</body>
+</html>
